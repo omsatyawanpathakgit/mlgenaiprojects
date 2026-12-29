@@ -1,0 +1,8 @@
+.env
+.env.*
+users.sqlite3
+users.sqlite3-shm
+users.sqlite3-wal
+.venv
+__pycache__
+api/test_*.py

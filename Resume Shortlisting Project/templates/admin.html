@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payment review - Resume Match</title>
+  <style>
+    :root {
+      --navy: #18233a;
+      --blue: #5d70e9;
+      --text: #20283a;
+      --muted: #687086;
+      --line: #dde2ec;
+      --background: #f4f6fb;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--background);
+      font: 15px "Segoe UI", Arial, sans-serif;
+    }
+    header {
+      padding: 18px 24px;
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    main { width: min(1000px, calc(100% - 32px)); margin: 38px auto; }
+    .panel {
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: white;
+      box-shadow: 0 12px 36px rgba(35, 45, 76, 0.06);
+    }
+    h1 { margin: 0 0 10px; }
+    p { color: var(--muted); line-height: 1.55; }
+    label { display: block; margin: 20px 0 8px; font-weight: 700; }
+    input {
+      width: 100%;
+      max-width: 420px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      font: inherit;
+    }
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 11px 15px;
+      color: white;
+      background: var(--blue);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.reject { color: #a2384e; background: #fae9ed; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .message { margin: 14px 0; color: #a2384e; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .table-wrap { overflow-x: auto; margin-top: 20px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 13px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 13px; }
+    .actions { display: flex; gap: 8px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 640px) {
+      .panel { padding: 20px; }
+      .top-row { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header><strong>Resume Match · Payment review</strong></header>
+  <main>
+    {% if authenticated %}
+    <section class="panel">
+      <div class="top-row">
+        <div>
+          <h1>Signup payment submissions</h1>
+          <p>Verify each ₹100 payment in your UPI/bank app before approving it.</p>
+        </div>
+        <button id="adminLogout" class="reject" type="button">Sign out</button>
+      </div>
+      <div id="adminMessage" class="message" role="status"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Email</th><th>Amount</th><th>UPI reference</th><th>Submitted</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="paymentRows"></tbody>
+        </table>
+      </div>
+    </section>
+    {% else %}
+    <section class="panel">
+      <h1>Admin sign in</h1>
+      <p>Enter the payment review password configured by the site owner.</p>
+      <div id="adminMessage" class="message" role="alert"></div>
+      <form id="adminLoginForm">
+        <label for="adminPassword">Admin password</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <p><button type="submit">Sign in</button></p>
+      </form>
+    </section>
+    {% endif %}
+  </main>
+  <script>
+    const message = document.getElementById("adminMessage");
+
+    async function requestJson(url, options = {}) {
+      const response = await fetch(url, options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || data.message || "Request failed.");
+      return data;
+    }
+
+    {% if authenticated %}
+    const rows = document.getElementById("paymentRows");
+
+    async function loadPayments() {
+      try {
+        const data = await requestJson("/admin/payments");
+        rows.replaceChildren();
+        message.textContent = data.payments.length ? "" : "No pending payment submissions.";
+        data.payments.forEach((payment) => {
+          const row = document.createElement("tr");
+          [
+            payment.email,
+            `₹${payment.amount.toFixed(2)}`,
+            payment.utr,
+            new Date(payment.created_at).toLocaleString()
+          ].forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          const actions = document.createElement("td");
+          actions.className = "actions";
+          [["approve", "Approve"], ["reject", "Reject"]].forEach(([decision, label]) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = label;
+            if (decision === "reject") button.className = "reject";
+            button.addEventListener("click", () => reviewPayment(payment.id, decision));
+            actions.appendChild(button);
+          });
+          row.appendChild(actions);
+          rows.appendChild(row);
+        });
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    }
+
+    async function reviewPayment(id, decision) {
+      message.textContent = "";
+      try {
+        const data = await requestJson(`/admin/payments/${id}/review`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ decision })
+        });
+        message.textContent = data.email_error
+          ? `${data.message} ${data.email_error}`
+          : data.message;
+        await loadPayments();
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    }
+
+    document.getElementById("adminLogout").addEventListener("click", async () => {
+      await requestJson("/admin/logout", { method: "POST" });
+      window.location.assign("/admin");
+    });
+    loadPayments();
+    {% else %}
+    document.getElementById("adminLoginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.textContent = "";
+      try {
+        const data = await requestJson("/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            password: document.getElementById("adminPassword").value
+          })
+        });
+        window.location.assign(data.redirect || "/admin");
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+    {% endif %}
+  </script>
+</body>
+</html>
