@@ -1,7 +1,21 @@
 # Resume Match
 
-The app compares PDF resumes and job descriptions with the included Sentence-BERT model.
-Analysis is free and public: no account, sign-in, signup, or payment is required.
+The app compares PDF resumes and job descriptions with the included Sentence-BERT model. Applicants do not need an account or payment.
+Optional resume feedback is generated with Groq only when the applicant selects the consent option. The extracted resume text and job description are sent to Groq for that request.
+
+## Configuration
+
+Copy `.env.example` to `.env` to customize the project settings:
+
+- `PROJECT_ROOT`: project directory (`.` uses the project directory automatically).
+- `MODEL_PATH`: Sentence-BERT model directory, relative to the project root or as an absolute path.
+- `ALLOWED_EXTENSIONS`: comma-separated allowed resume extensions.
+- `MAX_CONTENT_LENGTH`: maximum upload size in bytes.
+- `SHORTLIST_THRESHOLD`: minimum match percentage used for shortlist results.
+- `GROQ_API_KEY`: Groq API key for optional AI-generated resume feedback.
+- `FLASK_DEBUG`: set to `true` only for local development.
+
+Add your Groq API key to `.env` as `GROQ_API_KEY=...`; do not commit the key. Install dependencies again with `python -m pip install -r requirements.txt` to install the Groq SDK.
 
 ## Install and run
 

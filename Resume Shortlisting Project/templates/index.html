@@ -50,6 +50,12 @@
     .status.not-shortlisted{color:var(--danger);background:#fbeaec}
     .result-content h2{margin:14px 0 8px}
     .threshold-copy{color:var(--muted);font-size:14px}
+    .feedback{margin-top:24px;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fafbfe;text-align:left}
+    .feedback h3{margin:0 0 8px;font-size:15px}
+    .feedback p{margin:0;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}
+    .feedback p.feedback-error{color:#9e3549}
+    .consent-option{display:flex;align-items:flex-start;gap:9px;margin:0 0 18px;color:var(--muted);font-size:13px;font-weight:500;line-height:1.45;cursor:pointer}
+    .consent-option input{flex:none;margin:3px 0 0}
     .error-message{margin:0 0 18px;border:1px solid #f2ccd3;border-radius:10px;padding:11px 12px;color:#9e3549;background:#fff5f6;font-size:13px}
     [hidden]{display:none!important}
     @media(max-width:820px){main{grid-template-columns:1fr;padding:24px 0}.result-panel{min-height:420px}}
@@ -87,6 +93,10 @@
           <label for="jobDescription">Job description</label>
           <textarea id="jobDescription" name="job_description" placeholder="Paste the full job description here..." required></textarea>
         </div>
+        <label class="consent-option">
+          <input type="checkbox" name="groq_consent" value="yes">
+          <span>Generate feedback with Groq (optional). If selected, extracted resume text and the job description will be sent to Groq. Leave unchecked to get your match score only.</span>
+        </label>
         <button id="submitBtn" class="submit-btn" type="submit">Analyze resume</button>
       </form>
     </section>
@@ -102,7 +112,11 @@
         </div>
         <span id="statusBadge" class="status"></span>
         <h2 id="resultTitle"></h2>
-        <div class="threshold-copy">Minimum threshold: <strong id="thresholdValue">60%</strong></div>
+        <div class="threshold-copy">Minimum threshold: <strong id="thresholdValue">{{ threshold }}%</strong></div>
+        <div class="feedback">
+          <h3>Resume feedback</h3>
+          <p id="feedbackText"></p>
+        </div>
       </div>
     </section>
   </main>
@@ -146,6 +160,9 @@
         badge.className = `status ${data.shortlisted ? "shortlisted" : "not-shortlisted"}`;
         document.getElementById("resultTitle").textContent = data.shortlisted ? "Resume shortlisted" : "Resume not shortlisted";
         document.getElementById("thresholdValue").textContent = `${data.threshold}%`;
+        const feedbackText = document.getElementById("feedbackText");
+        feedbackText.textContent = data.feedback_error || data.feedback;
+        feedbackText.classList.toggle("feedback-error", Boolean(data.feedback_error));
       } catch (error) {
         errorBox.textContent = error.message;
         errorBox.hidden = false;
