@@ -41,6 +41,8 @@ app.config.update(
     MAX_CONTENT_LENGTH=MAX_CONTENT_LENGTH,
 )
 
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-key")
+
 _model = None
 
 
