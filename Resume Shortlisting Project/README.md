@@ -35,4 +35,6 @@ Or, from the project directory using the workspace virtual environment:
 
 The Flask app serves both the page in `templates/` and the API. [api/index.py](api/index.py) contains all backend code and is the Vercel WSGI entrypoint. Set the project root to `Resume Shortlisting Project`.
 
+For deployed feedback, add `GROQ_API_KEY` under **Vercel Project Settings → Environment Variables**. Select **Production** (and **Preview** if needed), save, and redeploy. Vercel intentionally excludes local `.env` files; do not commit the key or add it to `vercel.json`.
+
 The resume matcher runs on CPU, so `requirements.txt` pins the CPU-only PyTorch wheel instead of allowing an unnecessary GPU/CUDA build. The model and Python dependencies may exceed Vercel's standard Python function limit. The project includes `vercel.json` for the Flask function and model files; deployment may require Vercel Large Functions support and the project environment variable `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`.
