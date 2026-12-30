@@ -172,7 +172,9 @@
 
     .upload-copy strong {
       display:block;
+      max-width:100%;
       margin-bottom:5px;
+      overflow-wrap:anywhere;
     }
 
     .upload-copy span {
@@ -493,7 +495,7 @@
                 &#8593;
               </span>
 
-              <strong>Choose a PDF resume</strong>
+              <strong id="resume-file-name">Choose a PDF resume</strong>
 
               <span>Maximum file size: {{ max_upload_size_mb|round(1) }} MB</span>
 
@@ -667,6 +669,7 @@
 
   <script>
     const resumeInput = document.getElementById("resume");
+    const resumeFileName = document.getElementById("resume-file-name");
     const resumeStatus = document.getElementById("resume-status");
     const maxResumeBytes = Number(resumeInput.dataset.maxBytes);
 
@@ -674,13 +677,18 @@
       const file = resumeInput.files[0];
       resumeStatus.className = "upload-status";
       resumeStatus.textContent = "";
+      resumeInput.setCustomValidity("");
 
-      if (!file) return;
+      if (!file) {
+        resumeFileName.textContent = "Choose a PDF resume";
+        return;
+      }
 
+      resumeFileName.textContent = file.name;
       if (!file.name.toLowerCase().endsWith(".pdf")) {
         resumeStatus.textContent = "Please choose a PDF file.";
         resumeStatus.classList.add("error");
-        resumeInput.value = "";
+        resumeInput.setCustomValidity("Please choose a PDF file.");
         return;
       }
 
@@ -689,12 +697,12 @@
           `This file is too large. Choose a PDF no larger than ` +
           `${(maxResumeBytes / 1_000_000).toFixed(1)} MB.`;
         resumeStatus.classList.add("error");
-        resumeInput.value = "";
+        resumeInput.setCustomValidity(resumeStatus.textContent);
         return;
       }
 
       resumeStatus.textContent =
-        `Selected: ${file.name} (${(file.size / 1_000_000).toFixed(2)} MB)`;
+        `Ready to upload (${(file.size / 1_000_000).toFixed(2)} MB).`;
       resumeStatus.classList.add("success");
     });
   </script>
