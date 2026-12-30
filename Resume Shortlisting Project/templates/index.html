@@ -129,12 +129,33 @@
       background:#f7f8ff;
     }
 
+    .upload-box:focus-within {
+      outline:3px solid rgba(93,112,233,.2);
+      outline-offset:2px;
+    }
+
     .upload-box input {
       position:absolute;
       inset:0;
       width:100%;
       opacity:0;
       cursor:pointer;
+    }
+
+    .upload-status {
+      min-height:20px;
+      margin:8px 0 0;
+      color:var(--muted);
+      font-size:13px;
+      overflow-wrap:anywhere;
+    }
+
+    .upload-status.error {
+      color:var(--danger);
+    }
+
+    .upload-status.success {
+      color:var(--success);
     }
 
     .upload-icon {
@@ -461,6 +482,8 @@
               name="resume"
               type="file"
               accept=".pdf,application/pdf"
+              data-max-bytes="{{ max_upload_size_bytes }}"
+              aria-describedby="resume-status"
               required
             >
 
@@ -470,13 +493,14 @@
                 &#8593;
               </span>
 
-              <strong>Upload PDF resume</strong>
+              <strong>Choose a PDF resume</strong>
 
-              <span>Maximum file size: 10 MB</span>
+              <span>Maximum file size: {{ max_upload_size_mb|round(1) }} MB</span>
 
             </div>
 
           </label>
+          <p id="resume-status" class="upload-status" aria-live="polite"></p>
 
         </div>
 
@@ -641,6 +665,39 @@
 
   </main>
 
+  <script>
+    const resumeInput = document.getElementById("resume");
+    const resumeStatus = document.getElementById("resume-status");
+    const maxResumeBytes = Number(resumeInput.dataset.maxBytes);
+
+    resumeInput.addEventListener("change", () => {
+      const file = resumeInput.files[0];
+      resumeStatus.className = "upload-status";
+      resumeStatus.textContent = "";
+
+      if (!file) return;
+
+      if (!file.name.toLowerCase().endsWith(".pdf")) {
+        resumeStatus.textContent = "Please choose a PDF file.";
+        resumeStatus.classList.add("error");
+        resumeInput.value = "";
+        return;
+      }
+
+      if (file.size > maxResumeBytes) {
+        resumeStatus.textContent =
+          `This file is too large. Choose a PDF no larger than ` +
+          `${(maxResumeBytes / 1_000_000).toFixed(1)} MB.`;
+        resumeStatus.classList.add("error");
+        resumeInput.value = "";
+        return;
+      }
+
+      resumeStatus.textContent =
+        `Selected: ${file.name} (${(file.size / 1_000_000).toFixed(2)} MB)`;
+      resumeStatus.classList.add("success");
+    });
+  </script>
+
 </body>
 </html>
-```

@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request, flash
+from flask import Flask, flash, render_template, request
 from werkzeug.utils import secure_filename
 
 API_ROOT = Path(__file__).resolve().parent
@@ -31,6 +31,10 @@ ALLOWED_EXTENSIONS = {
     if extension.strip()
 }
 MAX_CONTENT_LENGTH = int(os.environ.get("MAX_CONTENT_LENGTH", str(10 * 1024 * 1024)))
+MAX_UPLOAD_SIZE = MAX_CONTENT_LENGTH
+if os.environ.get("VERCEL") == "1":
+    MAX_UPLOAD_SIZE = min(MAX_UPLOAD_SIZE, 4_000_000)
+    MAX_CONTENT_LENGTH = min(MAX_CONTENT_LENGTH, 4_400_000)
 SHORTLIST_THRESHOLD = float(os.environ.get("SHORTLIST_THRESHOLD", "60"))
 
 app = Flask(
@@ -44,6 +48,14 @@ app.config.update(
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "dev-secret-key")
 
 _model = None
+
+
+@app.context_processor
+def upload_limits():
+    return {
+        "max_upload_size_bytes": MAX_UPLOAD_SIZE,
+        "max_upload_size_mb": MAX_UPLOAD_SIZE / 1_000_000,
+    }
 
 
 def allowed_file(filename):
@@ -159,7 +171,16 @@ def calculate_matching_score(resume_text, job_description):
 
 @app.errorhandler(413)
 def file_too_large(_error):
-    return jsonify({"error": "The uploaded PDF must be 10 MB or smaller."}), 413
+    flash(
+        f"The upload is too large. Please choose a PDF no larger than "
+        f"{MAX_UPLOAD_SIZE / 1_000_000:g} MB.",
+        "danger",
+    )
+    return render_template(
+        "index.html",
+        threshold=SHORTLIST_THRESHOLD,
+        result=None,
+    ), 413
 
 
 @app.route("/", methods=["GET"])
@@ -249,64 +270,6 @@ def analyze():
         threshold=SHORTLIST_THRESHOLD,
         result=result
     )
-
-    resume = request.files.get("resume")
-    job_description = request.form.get("job_description", "").strip()
-
-    if resume is None or resume.filename == "":
-        return jsonify({"error": "Please upload a PDF resume."}), 400
-    if not allowed_file(resume.filename):
-        return jsonify({"error": "Only PDF resume files are accepted."}), 400
-    if len(job_description) < 20:
-        return jsonify({
-            "error": "Please enter a job description with at least 20 characters."
-        }), 400
-
-    try:
-        resume_text = extract_pdf_text(resume)
-        score = calculate_matching_score(resume_text, job_description)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    except RuntimeError as exc:
-        return jsonify({"error": str(exc)}), 500
-    except Exception:
-        app.logger.exception("Resume analysis failed")
-        return jsonify({"error": "The resume could not be analyzed. Please try again."}), 500
-
-    feedback = None
-    feedback_error = None
-    if request.form.get("groq_consent") == "yes":
-        try:
-            feedback = generate_feedback(resume_text, job_description)
-        except RuntimeError as exc:
-            feedback_error = str(exc)
-        except Exception as exc:
-            app.logger.exception("Groq resume feedback generation failed")
-            status_code = getattr(exc, "status_code", None)
-            if isinstance(status_code, int):
-                feedback_error = (
-                    f"Groq returned HTTP {status_code}. Check the server log for details."
-                )
-            else:
-                feedback_error = (
-                    f"Groq request failed ({type(exc).__name__}). "
-                    "Check the server log for details."
-                )
-    else:
-        feedback_error = (
-            "Feedback was skipped. Select the Groq feedback option to generate it."
-        )
-
-    shortlisted = score >= SHORTLIST_THRESHOLD
-    return jsonify({
-        "score": score,
-        "threshold": SHORTLIST_THRESHOLD,
-        "shortlisted": shortlisted,
-        "result": "Shortlisted" if shortlisted else "Not shortlisted",
-        "filename": secure_filename(resume.filename),
-        "feedback": feedback,
-        "feedback_error": feedback_error,
-    })
 
 
 if __name__ == "__main__":
