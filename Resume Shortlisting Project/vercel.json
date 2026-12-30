@@ -2,10 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "fluid": true,
   "functions": {
-    "app.py": {
+    "api/index.py": {
       "maxDuration": 300,
       "includeFiles": "{templates/**,resume_shortlisting_model/**}",
-      "excludeFiles": "{api/test_*.py,users.sqlite3,.env,.env.example,**/__pycache__/**}"
+      "excludeFiles": "{.env,.env.example,**/__pycache__/**}"
     }
   }
 }
