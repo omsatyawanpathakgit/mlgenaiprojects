@@ -135,7 +135,6 @@ def generate_feedback(resume_text, job_description):
             },
         ],
     )
-    flash("Generating Groq feedback...", "info")
     feedback = completion.choices[0].message.content
     if not feedback or not feedback.strip():
         raise RuntimeError("Groq returned an empty feedback response.")
@@ -170,6 +169,87 @@ def index():
 
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
+
+    resume = request.files.get("resume")
+    job_description = request.form.get("job_description", "").strip()
+
+    # Validate resume
+    if resume is None or resume.filename == "":
+        flash("Please upload a PDF resume.", "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    if not allowed_file(resume.filename):
+        flash("Only PDF resume files are accepted.", "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    if len(job_description) < 20:
+        flash("Please enter a job description with at least 20 characters.", "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    try:
+        resume_text = extract_pdf_text(resume)
+        score = calculate_matching_score(resume_text, job_description)
+
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    except RuntimeError as exc:
+        flash(str(exc), "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    except Exception:
+        app.logger.exception("Resume analysis failed")
+        flash("The resume could not be analyzed. Please try again.", "danger")
+        return render_template("index.html",
+                               threshold=SHORTLIST_THRESHOLD,
+                               result=None)
+
+    feedback = None
+
+    if request.form.get("groq_consent") == "yes":
+
+        try:
+            feedback = generate_feedback(resume_text, job_description)
+            flash("Groq feedback generated successfully!", "success")
+
+        except RuntimeError as exc:
+            flash(str(exc), "warning")
+
+        except Exception as exc:
+            app.logger.exception("Groq feedback generation failed")
+            flash(f"Groq request failed: {type(exc).__name__}", "warning")
+
+    else:
+        flash("Groq feedback was not selected.", "info")
+
+    shortlisted = score >= SHORTLIST_THRESHOLD
+
+    result = {
+        "score": score,
+        "threshold": SHORTLIST_THRESHOLD,
+        "shortlisted": shortlisted,
+        "result": "Shortlisted" if shortlisted else "Not shortlisted",
+        "filename": secure_filename(resume.filename),
+        "feedback": feedback
+    }
+
+    return render_template(
+        "index.html",
+        threshold=SHORTLIST_THRESHOLD,
+        result=result
+    )
+
     resume = request.files.get("resume")
     job_description = request.form.get("job_description", "").strip()
 
