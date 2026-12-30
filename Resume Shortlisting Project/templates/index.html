@@ -114,6 +114,13 @@
         <h2 id="resultTitle"></h2>
         <div class="threshold-copy">Minimum threshold: <strong id="thresholdValue">{{ threshold }}%</strong></div>
         <div class="feedback">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="feedback-message {{ category }}">{{ message }}</div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
           <h3>Resume feedback</h3>
           <p id="feedbackText"></p>
         </div>

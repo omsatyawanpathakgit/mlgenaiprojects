@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, flash
 from werkzeug.utils import secure_filename
 
 API_ROOT = Path(__file__).resolve().parent
@@ -133,6 +133,7 @@ def generate_feedback(resume_text, job_description):
             },
         ],
     )
+    flash("Generating Groq feedback...", "info")
     feedback = completion.choices[0].message.content
     if not feedback or not feedback.strip():
         raise RuntimeError("Groq returned an empty feedback response.")
